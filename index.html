@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>NDK Pack List Org</title>
+  <style>
+    body { font-family: -apple-system, system-ui, sans-serif; margin: 0; background: #f0f4f8; color: #1a202c; }
+    .wrap { max-width: 560px; margin: 0 auto; padding: 24px 16px; }
+    h1 { font-size: 1.5rem; margin: 0 0 4px; }
+    .sub { color: #4a5568; margin-bottom: 24px; }
+    .card { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    label { display: block; font-weight: 600; margin: 16px 0 6px; }
+    input[type=file] { width: 100%; font-size: 16px; }
+    .hint { font-size: 0.85rem; color: #718096; margin-top: 4px; }
+    button { margin-top: 24px; width: 100%; padding: 14px; font-size: 1.1rem; font-weight: 700;
+      background: #2b6cb0; color: #fff; border: none; border-radius: 10px; cursor: pointer; }
+    button:disabled { background: #a0aec0; }
+    .flash { background: #fff5f5; color: #c53030; padding: 12px; border-radius: 8px; margin-bottom: 16px; }
+    ul { padding-left: 1.2rem; color: #4a5568; font-size: 0.95rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>NDK Pack List Org</h1>
+    <p class="sub">Upload → process → download sorted pack list for Dropbox</p>
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}{% for m in messages %}<div class="flash">{{ m }}</div>{% endfor %}{% endif %}
+    {% endwith %}
+    <div class="card">
+      <form action="{{ url_for('process') }}" method="post" enctype="multipart/form-data" id="f">
+        <label>1. Packing list PDF (required)</label>
+        <input type="file" name="pack_list" accept="application/pdf,.pdf" required id="pack">
+        <p class="hint">WooCommerce packing list export</p>
+
+        <label>2. TNT sheet PDF (recommended)</label>
+        <input type="file" name="tnt_sheet" accept="application/pdf,.pdf" id="tnt">
+        <p class="hint">For SUPER LINER, 2 ORDERS, cooler notes</p>
+
+        <button type="submit" id="btn">Process packing list</button>
+      </form>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <strong>What you get</strong>
+      <ul>
+        <li>Page 1: box size totals</li>
+        <li>Page 2: box by order (WooCommerce order for labels)</li>
+        <li>Pack sheets: largest qty first, greenhouse sorted</li>
+        <li>Photos, SUPER LINER, combined orders, exceptions</li>
+      </ul>
+    </div>
+  </div>
+  <script>
+    document.getElementById('f').onsubmit = function() {
+      document.getElementById('btn').disabled = true;
+      document.getElementById('btn').textContent = 'Processing… please wait';
+    };
+  </script>
+</body>
+</html>

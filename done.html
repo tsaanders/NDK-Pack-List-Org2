@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Done — NDK Pack List Org</title>
+  <style>
+    body { font-family: -apple-system, system-ui, sans-serif; margin: 0; background: #f0f4f8; color: #1a202c; }
+    .wrap { max-width: 560px; margin: 0 auto; padding: 24px 16px; }
+    h1 { font-size: 1.5rem; color: #276749; }
+    .card { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 16px; }
+    .btn { display: block; text-align: center; padding: 16px; font-size: 1.1rem; font-weight: 700;
+      background: #276749; color: #fff; border-radius: 10px; text-decoration: none; margin: 10px 0; }
+    .btn2 { background: #2b6cb0; }
+    .btn3 { background: #744210; }
+    table { width: 100%; border-collapse: collapse; }
+    td, th { padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+    .exc { background: #fff5f5; color: #c53030; padding: 10px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Ready</h1>
+    <div class="card">
+      <p><strong>{{ result.orders }}</strong> orders processed
+        {% if result.tnt_count %} · TNT rows: <strong>{{ result.tnt_count }}</strong>{% endif %}
+      </p>
+      <p style="color:#718096; font-size:0.9rem">{{ result.filename }}</p>
+      <a class="btn" href="{{ url_for('download') }}">1. Download sorted pack PDF</a>
+      <p style="font-size:0.85rem;color:#4a5568">Save on this device, then put in Dropbox yourself.</p>
+      <a class="btn btn2" href="{{ url_for('packing') }}">2. Open packing / mark issues</a>
+      <a class="btn btn3" href="{{ url_for('report') }}">3. CS report</a>
+      <a class="btn btn2" href="{{ url_for('index') }}" style="background:#4a5568">Process another list</a>
+    </div>
+    {% if result.box_summary %}
+    <div class="card">
+      <strong>Box summary</strong>
+      <table>
+        {% for box, n in result.box_summary.items() %}
+        <tr><td>{{ box }}</td><td><strong>{{ n }}</strong></td></tr>
+        {% endfor %}
+      </table>
+    </div>
+    {% endif %}
+    {% if result.exceptions %}
+    <div class="card exc">
+      <strong>Exceptions</strong>
+      <ul>{% for e in result.exceptions %}<li>{{ e }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+  </div>
+</body>
+</html>
