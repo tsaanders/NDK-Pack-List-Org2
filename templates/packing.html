@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Packing — NDK</title>
+  <style>
+    body { font-family: -apple-system, system-ui, sans-serif; margin: 0; background: #edf2f7; }
+    header { background: #1a365d; color: #fff; padding: 12px 16px; position: sticky; top: 0; }
+    header a { color: #bee3f8; margin-right: 12px; }
+    .order { background: #fff; margin: 12px; padding: 14px; border-radius: 10px; }
+    .order h2 { margin: 0 0 8px; font-size: 1.1rem; }
+    .box { color: #c53030; font-weight: 700; }
+    .item { border-top: 1px solid #e2e8f0; padding: 10px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .sku { font-family: monospace; font-size: 0.85rem; }
+    select { font-size: 16px; padding: 8px; border-radius: 8px; min-width: 140px; }
+    .nit { background: #fff5f5; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>NDK Packing</strong>
+    <a href="{{ url_for('done') }}">Home</a>
+    <a href="{{ url_for('report') }}">CS Report</a>
+    <a href="{{ url_for('download') }}">Download PDF</a>
+  </header>
+  {% for order in orders %}
+  <div class="order">
+    <h2>{{ order.order_id }} — {{ order.customer }}
+      <span class="box">{{ order.box }}</span>
+    </h2>
+    {% for it in order.items %}
+    <div class="item" id="row-{{ order.order_id }}-{{ loop.index }}">
+      <div style="flex:1;min-width:180px">
+        <div class="sku">{{ it.location }} · {{ it.sku }}</div>
+        <div>{{ it.product }}</div>
+      </div>
+      <select data-order="{{ order.order_id }}" data-sku="{{ it.sku }}" onchange="setIssue(this)">
+        <option value="Good to ship" {% if it.issue=='Good to ship' %}selected{% endif %}>Good to ship</option>
+        <option value="NIT" {% if it.issue=='NIT' %}selected{% endif %}>NIT</option>
+        <option value="Color Change" {% if it.issue=='Color Change' %}selected{% endif %}>Color Change</option>
+        <option value="Sores" {% if it.issue=='Sores' %}selected{% endif %}>Sores</option>
+      </select>
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  <script>
+    function setIssue(el) {
+      fetch('{{ url_for("api_issue") }}', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          order_id: el.dataset.order,
+          sku: el.dataset.sku,
+          issue: el.value
+        })
+      }).then(r => r.json()).then(d => {
+        el.closest('.item').classList.toggle('nit', el.value === 'NIT' || el.value === 'Sores');
+      });
+    }
+  </script>
+</body>
+</html>

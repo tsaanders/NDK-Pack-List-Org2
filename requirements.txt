@@ -1,0 +1,6 @@
+flask
+pdfplumber
+Pillow
+werkzeug
+gunicorn
+reportlab
