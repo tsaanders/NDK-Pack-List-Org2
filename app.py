@@ -8,7 +8,6 @@ from flask import (
     Flask, request, render_template, redirect, url_for,
     flash, send_file, session, jsonify,
 )
-from werkzeug.utils import secure_filename
 from processor import process_pack_list
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -33,6 +32,14 @@ def _load_session_data(path):
 
 def _save_session_data(path, data):
     json.dump(data, open(path, "w"), indent=2)
+
+
+def _pdf_path(sid):
+    return os.path.join(OUTPUT, f"PACK_LIST_SORTED_{sid}.pdf")
+
+
+def _session_path(sid):
+    return _pdf_path(sid) + ".session.json"
 
 
 @app.route("/", methods=["GET"])
@@ -60,7 +67,7 @@ def process():
         tnt_path = os.path.join(UPLOAD, f"{sid}_tnt.pdf")
         tnt.save(tnt_path)
 
-    out_path = os.path.join(OUTPUT, f"PACK_LIST_SORTED_{sid}.pdf")
+    out_path = _pdf_path(sid)
     img_dir = os.path.join(OUTPUT, f"imgs_{sid}")
     os.makedirs(img_dir, exist_ok=True)
 
@@ -70,12 +77,13 @@ def process():
         flash(f"Processing error: {e}")
         return redirect(url_for("index"))
 
-    if not result.get("ok"):
-        flash("Processing finished but PDF was not created. Check the packing list format.")
+    if not result.get("ok") or not os.path.isfile(out_path):
+        flash(
+            "Processing finished but the sorted PDF was not created. "
+            "Upload a WooCommerce packing list (not pick list) and try again."
+        )
         return redirect(url_for("index"))
 
-    session["last_pdf"] = out_path
-    session["last_session"] = result.get("session_path")
     session["sid"] = sid
     session["last_result"] = {
         "orders": result.get("orders", 0),
@@ -84,45 +92,64 @@ def process():
         "tnt_count": result.get("tnt_count", 0),
         "filename": os.path.basename(out_path),
         "sid": sid,
+        "pdf_bytes": os.path.getsize(out_path),
+        "pdf_ready": True,
     }
-    return redirect(url_for("done"))
+    return redirect(url_for("done", sid=sid))
 
 
 @app.route("/done")
-def done():
-    result = session.get("last_result")
-    if not result:
+@app.route("/done/<sid>")
+def done(sid=None):
+    sid = sid or session.get("sid")
+    if not sid:
+        flash("No job found. Please process a packing list first.")
         return redirect(url_for("index"))
-    return render_template("done.html", result=result)
+    result = dict(session.get("last_result") or {})
+    result["sid"] = sid
+    result["filename"] = result.get("filename") or f"PACK_LIST_SORTED_{sid}.pdf"
+    path = _pdf_path(sid)
+    result["pdf_ready"] = os.path.isfile(path)
+    if result["pdf_ready"]:
+        result["pdf_bytes"] = os.path.getsize(path)
+    return render_template("done.html", result=result, sid=sid)
 
 
 @app.route("/download")
-def download():
-    path = session.get("last_pdf")
-    if not path or not os.path.isfile(path):
+@app.route("/download/<sid>")
+def download(sid=None):
+    sid = sid or session.get("sid")
+    if not sid:
         flash("No file ready. Please process a packing list first.")
+        return redirect(url_for("index"))
+    path = _pdf_path(sid)
+    if not os.path.isfile(path):
+        flash("Sorted PDF not found. Please process the list again.")
         return redirect(url_for("index"))
     return send_file(
         path,
         as_attachment=True,
-        download_name=os.path.basename(path),
+        download_name=f"PACK_LIST_SORTED_{sid}.pdf",
         mimetype="application/pdf",
     )
 
 
 @app.route("/packing")
-def packing():
-    path = session.get("last_session")
+@app.route("/packing/<sid>")
+def packing(sid=None):
+    sid = sid or session.get("sid")
+    path = _session_path(sid) if sid else None
     data = _load_session_data(path)
     if not data:
         flash("No packing session. Process a list first.")
         return redirect(url_for("index"))
-    return render_template("packing.html", orders=data.get("orders", []), sid=session.get("sid"))
+    return render_template("packing.html", orders=data.get("orders", []), sid=sid)
 
 
 @app.route("/api/issue", methods=["POST"])
 def api_issue():
-    path = session.get("last_session")
+    sid = session.get("sid") or (request.get_json(silent=True) or {}).get("sid")
+    path = _session_path(sid) if sid else None
     data = _load_session_data(path)
     if not data:
         return jsonify({"ok": False, "error": "no session"}), 400
@@ -143,8 +170,10 @@ def api_issue():
 
 
 @app.route("/report")
-def report():
-    path = session.get("last_session")
+@app.route("/report/<sid>")
+def report(sid=None):
+    sid = sid or session.get("sid")
+    path = _session_path(sid) if sid else None
     data = _load_session_data(path)
     if not data:
         flash("No session. Process a list first.")
@@ -160,18 +189,23 @@ def report():
                     "product": it.get("product"),
                     "issue": it.get("issue"),
                 })
-    return render_template("report.html", issues=issues, orders=data.get("orders", []))
+    return render_template("report.html", issues=issues, orders=data.get("orders", []), sid=sid)
 
 
 @app.route("/report/download")
-def report_download():
-    """Download CS report as a simple text/PDF-friendly HTML saved as .txt or generate text."""
-    path = session.get("last_session")
+@app.route("/report/download/<sid>")
+def report_download(sid=None):
+    sid = sid or session.get("sid")
+    path = _session_path(sid) if sid else None
     data = _load_session_data(path)
     if not data:
         flash("No session.")
         return redirect(url_for("index"))
-    lines = ["NDK Pack List Org — Customer Service Issue Report", f"Generated: {datetime.now().isoformat()}", ""]
+    lines = [
+        "NDK Pack List Org — Customer Service Issue Report",
+        f"Generated: {datetime.now().isoformat()}",
+        "",
+    ]
     count = 0
     for order in data.get("orders", []):
         for it in order.get("items", []):
@@ -183,7 +217,7 @@ def report_download():
                 )
     if count == 0:
         lines.append("No issues recorded (all Good to ship).")
-    report_path = os.path.join(OUTPUT, f"CS_REPORT_{session.get('sid', 'report')}.txt")
+    report_path = os.path.join(OUTPUT, f"CS_REPORT_{sid or 'report'}.txt")
     open(report_path, "w").write("\n".join(lines))
     return send_file(report_path, as_attachment=True, download_name=os.path.basename(report_path))
 
